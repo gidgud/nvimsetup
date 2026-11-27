@@ -8,6 +8,7 @@ local servers = {
     },
   },
   ts_ls = {},
+  svelte = {}, -- .svelte files: completion in <script>, diagnostics, formatting (bundled prettier)
   eslint = {},
   html = {
     -- The server crashes validating embedded CSS when no css.lint settings are sent
@@ -33,6 +34,8 @@ local servers = {
   -- jsonls/yamlls get their schemas from SchemaStore in config() below
   jsonls = {},
   yamlls = {},
+  terraformls = {}, -- completion, hover, validation for .tf/.tfvars
+  tflint = {}, -- Terraform linter, runs as a language server
 }
 
 -- Non-LSP tools to keep installed through Mason
@@ -169,6 +172,46 @@ return {
         config.capabilities = vim.tbl_deep_extend('force', {}, capabilities, config.capabilities or {})
         vim.lsp.config(name, config)
       end
+
+      -- TypeScript 7 (the native Go port) has no tsserver.js for ts_ls; its language
+      -- server is `tsc --lsp`. Projects with TS 7+ in node_modules get that server,
+      -- older ones keep ts_ls. Neither is a Mason package, so it's enabled here.
+      local ts7 = {} ---@type table<string, boolean>
+      local function local_tsc(root)
+        return vim.fs.joinpath(root, 'node_modules/.bin/tsc')
+      end
+      local function is_ts7(root)
+        if ts7[root] == nil then
+          local out = vim.fn.executable(local_tsc(root)) == 1 and vim.system({ local_tsc(root), '--version' }, { text = true }):wait()
+          local version = out and out.code == 0 and vim.version.parse(out.stdout or '')
+          ts7[root] = version and version.major >= 7 or false
+        end
+        return ts7[root]
+      end
+      local ts_root = vim.lsp.config.ts_ls.root_dir
+      vim.lsp.config('ts_ls', {
+        root_dir = function(bufnr, on_dir)
+          ts_root(bufnr, function(root)
+            if not is_ts7(root) then
+              on_dir(root)
+            end
+          end)
+        end,
+      })
+      vim.lsp.config('tsc', {
+        capabilities = capabilities,
+        cmd = function(dispatchers, config)
+          return vim.lsp.rpc.start({ local_tsc(config.root_dir), '--lsp', '--stdio' }, dispatchers)
+        end,
+        root_dir = function(bufnr, on_dir)
+          ts_root(bufnr, function(root)
+            if is_ts7(root) then
+              on_dir(root)
+            end
+          end)
+        end,
+      })
+      vim.lsp.enable 'tsc'
 
       require('mason-tool-installer').setup {
         ensure_installed = vim.list_extend(vim.tbl_keys(servers), tools),

@@ -30,6 +30,9 @@ return {
       go = { 'goimports', 'gofumpt' },
       rust = { 'rustfmt' },
       toml = { 'taplo' },
+      terraform = { 'terraform_fmt' }, -- system terraform (pacman)
+      ['terraform-vars'] = { 'terraform_fmt' },
+      hcl = { 'terraform_fmt' },
       javascript = prettier,
       javascriptreact = prettier,
       typescript = prettier,
