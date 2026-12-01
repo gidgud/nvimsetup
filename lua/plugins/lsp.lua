@@ -36,6 +36,7 @@ local servers = {
   yamlls = {},
   terraformls = {}, -- completion, hover, validation for .tf/.tfvars
   tflint = {}, -- Terraform linter, runs as a language server
+  marksman = {}, -- Markdown: heading outline, link completion, broken-link warnings
 }
 
 -- Non-LSP tools to keep installed through Mason
